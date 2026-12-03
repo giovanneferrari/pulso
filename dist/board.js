@@ -23,7 +23,7 @@ const form = byId('form');
 let editing = null;
 let dragging = null;
 let archivedView = false;
-let deadlineFilter = '';
+const deadlineFilters = new Set();
 let checklist = [];
 let selectedLabels = [];
 let editingLabel = null;
@@ -112,10 +112,10 @@ function render(){
   }
   for(const button of byId('stats').querySelectorAll('button')){
     const key = button.dataset.deadline;
-    button.setAttribute('aria-pressed',String(deadlineFilter===key));
+    button.setAttribute('aria-pressed',String(key ? deadlineFilters.has(key) : deadlineFilters.size===0));
     button.querySelector('span').textContent = key ? counts[key] : viewCards.length;
   }
-  const visibleCards = deadlineFilter ? viewCards.filter(card=>deadline(card,today)===deadlineFilter) : viewCards;
+  const visibleCards = deadlineFilters.size ? viewCards.filter(card=>deadlineFilters.has(deadline(card,today))) : viewCards;
   const previousScroll = board.scrollLeft;
   board.replaceChildren(...columns.map(({name,color,id:column})=>{
 
@@ -139,7 +139,7 @@ function render(){
     head.append(menu);
     const stack = make('div','cards');
     stack.append(...visible.map(cardElement));
-    if(!visible.length) stack.append(make('p','empty',deadlineFilter || query || tag ? 'Nenhum resultado nesta coluna.' : 'Nenhum cartão.'));
+    if(!visible.length) stack.append(make('p','empty',deadlineFilters.size || query || tag ? 'Nenhum resultado nesta coluna.' : 'Nenhum cartão.'));
     const add = make('button','add','＋ Adicionar cartão');
     add.setAttribute('aria-label','Adicionar cartão em '+name);
     add.onclick = ()=>openEditor(null,column);
@@ -656,14 +656,16 @@ byId('archive-view').onclick = ()=>{
   byId('archive-view').setAttribute('aria-pressed',String(archivedView));
   byId('archive-view').textContent = archivedView ? 'Voltar ao quadro' : 'Arquivo';
   byId('new').hidden = archivedView;
-  deadlineFilter = '';
+  deadlineFilters.clear();
   render();
 };
 byId('new').onclick = ()=>openEditor(null,columns[0].id);
 byId('search').oninput = render;
 for(const button of byId('stats').querySelectorAll('button')){
   button.onclick = ()=>{
-    deadlineFilter = button.dataset.deadline;
+    const key = button.dataset.deadline;
+    if(!key) deadlineFilters.clear();
+    else if(!deadlineFilters.delete(key)) deadlineFilters.add(key);
     render();
   };
 }
