@@ -4,6 +4,16 @@ let revision;
 let pending = Promise.resolve();
 let conflict = false;
 
+async function requireAppAccess(user){
+  if(!user) return;
+  const {data,error} = await client.from('susonity_members').select('user_id').eq('user_id',user.id).maybeSingle();
+  if(error) throw error;
+  if(data){
+    await client.auth.signOut({scope:'local'});
+    throw Object.assign(new Error('Esta conta não tem acesso a este quadro.'),{status:403});
+  }
+}
+
 export async function connect() {
   const {url, publishableKey} = await fetch('./supabase-config.json', {cache:'no-store'}).then(response=>{
     if(!response.ok) throw new Error('A configuração do Supabase está indisponível.');
@@ -13,12 +23,15 @@ export async function connect() {
   client = createClient(url,publishableKey);
   const {data,error} = await client.auth.getSession();
   if(error) throw error;
-  return data.session?.user;
+  const user = data.session?.user;
+  await requireAppAccess(user);
+  return user;
 }
 
 export async function signIn(email,password) {
   const {data,error} = await client.auth.signInWithPassword({email,password});
   if(error) throw error;
+  await requireAppAccess(data.user);
   return data.user;
 }
 

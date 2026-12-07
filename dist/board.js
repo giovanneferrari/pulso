@@ -730,7 +730,8 @@ byId('login-form').onsubmit = async event=>{
     password.value = '';
     await enter(user);
   } catch(error) {
-    loginStatus.textContent = error.status===400 ? 'Confira o e-mail e a senha.' : 'Não foi possível entrar. Tente novamente.';
+    if(error.status===403) loginStatus.textContent = error.message;
+    else loginStatus.textContent = error.status===400 ? 'Confira o e-mail e a senha.' : 'Não foi possível entrar. Tente novamente.';
   } finally {
     loginSubmit.disabled = false;
   }
@@ -743,6 +744,11 @@ connect().then(async user=>{
   if(user) await enter(user);
   loginStatus.textContent = '';
   loginSubmit.disabled = false;
-}).catch(()=>{
+}).catch(error=>{
+  if(error.status===403){
+    loginStatus.textContent = error.message;
+    loginSubmit.disabled = false;
+    return;
+  }
   loginStatus.textContent = 'Não foi possível conectar ao Supabase.';
 });
